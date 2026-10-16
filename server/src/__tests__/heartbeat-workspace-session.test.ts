@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveDefaultAgentWorkspaceDir } from "../home-paths.js";
 import {
+  backoffIntervalSec,
   resolveRuntimeSessionParamsForWorkspace,
   shouldResetTaskSessionForWake,
   type ResolvedWorkspaceForRun,
@@ -139,5 +140,22 @@ describe("shouldResetTaskSessionForWake", () => {
         wakeTriggerDetail: "callback",
       }),
     ).toBe(false);
+  });
+});
+
+describe("backoffIntervalSec", () => {
+  it("garde l'intervalle sans échec", () => {
+    expect(backoffIntervalSec(900, 0)).toBe(900);
+  });
+  it("double à chaque échec consécutif, plafonné à 16x", () => {
+    expect(backoffIntervalSec(900, 1)).toBe(1800);
+    expect(backoffIntervalSec(900, 2)).toBe(3600);
+    expect(backoffIntervalSec(900, 9)).toBe(14400);
+  });
+  it("plafonne à 6 h", () => {
+    expect(backoffIntervalSec(10800, 4)).toBe(21600);
+  });
+  it("ne touche pas un intervalle nul", () => {
+    expect(backoffIntervalSec(0, 3)).toBe(0);
   });
 });

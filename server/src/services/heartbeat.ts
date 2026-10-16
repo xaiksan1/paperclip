@@ -195,6 +195,16 @@ function deriveTaskKey(
   );
 }
 
+/**
+ * Recul progressif du minuteur : chaque échec consécutif double l'intervalle (plafonné à 16x et 6 h),
+ * pour ne pas brûler des essais contre un fournisseur en limite de débit (429).
+ */
+export function backoffIntervalSec(baseSec: number, consecutiveFailures: number): number {
+  if (baseSec <= 0 || consecutiveFailures <= 0) return baseSec;
+  const factor = 2 ** Math.min(consecutiveFailures, 4);
+  return Math.min(baseSec * factor, Math.max(baseSec, 6 * 3600));
+}
+
 export function shouldResetTaskSessionForWake(
   contextSnapshot: Record<string, unknown> | null | undefined,
 ) {
@@ -2214,7 +2224,22 @@ export function heartbeatService(db: Db) {
         checked += 1;
         const baseline = new Date(agent.lastHeartbeatAt ?? agent.createdAt).getTime();
         const elapsedMs = now.getTime() - baseline;
-        if (elapsedMs < policy.intervalSec * 1000) continue;
+        let intervalSec = policy.intervalSec;
+        {
+          const recent = await db
+            .select({ status: heartbeatRuns.status })
+            .from(heartbeatRuns)
+            .where(eq(heartbeatRuns.agentId, agent.id))
+            .orderBy(desc(heartbeatRuns.createdAt))
+            .limit(5);
+          let failures = 0;
+          for (const r of recent) {
+            if (r.status !== "failed") break;
+            failures += 1;
+          }
+          intervalSec = backoffIntervalSec(intervalSec, failures);
+        }
+        if (elapsedMs < intervalSec * 1000) continue;
 
         const run = await enqueueWakeup(agent.id, {
           source: "timer",
