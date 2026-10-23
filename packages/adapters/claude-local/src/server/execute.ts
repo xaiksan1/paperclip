@@ -33,6 +33,16 @@ const PAPERCLIP_SKILLS_CANDIDATES = [
   path.resolve(__moduleDir, "../../../../../skills"), // dev: src/server/ -> repo root/skills/
 ];
 
+// Alexandria: ECOSYSTEM_MASTER.md (TOOB + règles d'Ichigo) est la source unique de vérité.
+// Il est injecté en tête du prompt système de chaque agent, qu'il ait ou non ses propres instructions.
+const ECOSYSTEM_MASTER_PATH =
+  process.env.PAPERCLIP_ECOSYSTEM_MASTER?.trim() ||
+  "/home/ichigo/alexandria/ADAM/CORPUS/steering-brain/ECOSYSTEM_MASTER.md";
+
+async function readEcosystemMaster(): Promise<string | null> {
+  return fs.readFile(ECOSYSTEM_MASTER_PATH, "utf-8").catch(() => null);
+}
+
 async function resolvePaperclipSkillsDir(): Promise<string | null> {
   for (const candidate of PAPERCLIP_SKILLS_CANDIDATES) {
     const isDir = await fs.stat(candidate).then((s) => s.isDirectory()).catch(() => false);
@@ -314,11 +324,22 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
   // includes both the file content and the path directive, so we only need
   // --append-system-prompt-file (Claude CLI forbids using both flags together).
   let effectiveInstructionsFilePath = instructionsFilePath;
-  if (instructionsFilePath) {
-    const instructionsContent = await fs.readFile(instructionsFilePath, "utf-8");
-    const pathDirective = `\nThe above agent instructions were loaded from ${instructionsFilePath}. Resolve any relative file references from ${instructionsFileDir}.`;
+  const ecosystemMaster = await readEcosystemMaster();
+  if (ecosystemMaster === null) {
+    await onLog("stderr", `[paperclip] ECOSYSTEM_MASTER.md introuvable : ${ECOSYSTEM_MASTER_PATH}\n`);
+  } else {
+    commandNotes.push(`Injected ECOSYSTEM_MASTER.md from ${ECOSYSTEM_MASTER_PATH}`);
+  }
+  if (instructionsFilePath || ecosystemMaster !== null) {
+    const masterBlock = ecosystemMaster !== null ? `${ecosystemMaster}\n\n---\n\n` : "";
+    let agentBlock = "";
+    if (instructionsFilePath) {
+      const instructionsContent = await fs.readFile(instructionsFilePath, "utf-8");
+      const pathDirective = `\nThe above agent instructions were loaded from ${instructionsFilePath}. Resolve any relative file references from ${instructionsFileDir}.`;
+      agentBlock = instructionsContent + pathDirective;
+    }
     const combinedPath = path.join(skillsDir, "agent-instructions.md");
-    await fs.writeFile(combinedPath, instructionsContent + pathDirective, "utf-8");
+    await fs.writeFile(combinedPath, masterBlock + agentBlock, "utf-8");
     effectiveInstructionsFilePath = combinedPath;
   }
 
