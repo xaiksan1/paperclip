@@ -5,6 +5,7 @@ import type { AgentEnvConfig, EnvBinding, SecretProvider } from "@paperclipai/sh
 import { envBindingSchema } from "@paperclipai/shared";
 import { conflict, notFound, unprocessable } from "../errors.js";
 import { getSecretProvider, listSecretProviders } from "../secrets/provider-registry.js";
+import { resoudreAdresses } from "./adresses.js";
 
 const ENV_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const SENSITIVE_ENV_KEY_RE =
@@ -323,7 +324,7 @@ export function secretService(db: Db) {
         }
         const binding = canonicalizeBinding(parsed.data as EnvBinding);
         if (binding.type === "plain") {
-          resolved[key] = binding.value;
+          resolved[key] = resoudreAdresses(binding.value);
         } else {
           resolved[key] = await resolveSecretValue(companyId, binding.secretId, binding.version);
         }
@@ -352,7 +353,7 @@ export function secretService(db: Db) {
         }
         const binding = canonicalizeBinding(parsed.data as EnvBinding);
         if (binding.type === "plain") {
-          env[key] = binding.value;
+          env[key] = resoudreAdresses(binding.value);
         } else {
           env[key] = await resolveSecretValue(companyId, binding.secretId, binding.version);
         }
