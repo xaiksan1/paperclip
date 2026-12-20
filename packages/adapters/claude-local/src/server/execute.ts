@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AdapterExecutionContext, AdapterExecutionResult } from "@paperclipai/adapter-utils";
 import type { RunProcessResult } from "@paperclipai/adapter-utils/server-utils";
+import { resoudreAdresses } from "@paperclipai/adapter-utils/adresses";
 import {
   asString,
   asNumber,
@@ -339,7 +340,9 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
       agentBlock = instructionsContent + pathDirective;
     }
     const combinedPath = path.join(skillsDir, "agent-instructions.md");
-    await fs.writeFile(combinedPath, masterBlock + agentBlock, "utf-8");
+    // Alexandria : les adresses nommées `${ADRESSE_X}` deviennent littérales (Claude Code refuse toute commande
+    // où une variable apparaît) ; une adresse absente arrête l'exécution plutôt que de laisser l'agent deviner.
+    await fs.writeFile(combinedPath, resoudreAdresses(masterBlock + agentBlock), "utf-8");
     effectiveInstructionsFilePath = combinedPath;
   }
 
