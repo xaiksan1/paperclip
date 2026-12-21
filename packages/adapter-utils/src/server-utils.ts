@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { constants as fsConstants, promises as fs } from "node:fs";
 import path from "node:path";
+import { resoudreAdresses } from "./adresses.js";
 
 export interface RunProcessResult {
   exitCode: number | null;
@@ -86,8 +87,10 @@ export function resolvePathValue(obj: Record<string, unknown>, dottedPath: strin
   }
 }
 
+// Alexandria : les adresses `${ADRESSE_X}` du modèle (AGENTS.md recopié dans promptTemplate) sont rendues par Paperclip,
+// avant les {{…}} : une valeur de contexte (texte d'un ticket) ne peut donc jamais en faire résoudre une.
 export function renderTemplate(template: string, data: Record<string, unknown>) {
-  return template.replace(/{{\s*([a-zA-Z0-9_.-]+)\s*}}/g, (_, path) => resolvePathValue(data, path));
+  return resoudreAdresses(template).replace(/{{\s*([a-zA-Z0-9_.-]+)\s*}}/g, (_, path) => resolvePathValue(data, path));
 }
 
 export function redactEnvForLogs(env: Record<string, string>): Record<string, string> {

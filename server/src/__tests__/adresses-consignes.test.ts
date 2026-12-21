@@ -22,3 +22,21 @@ describe("adresses dans les consignes", () => {
     expect(() => resoudreAdresses("${ADRESSE_INCONNUE}", env)).toThrow(AdresseAbsente);
   });
 });
+
+// Le modèle d'un agent (promptTemplate, où son AGENTS.md est recopié) passe aussi par Paperclip.
+describe("adresses dans le promptTemplate", () => {
+  it("rend les adresses du modèle, jamais celles d'une valeur de contexte", async () => {
+    const { renderTemplate } = await import("@paperclipai/adapter-utils/server-utils");
+    const avant = process.env.ADRESSE_ESSAI_GABARIT;
+    process.env.ADRESSE_ESSAI_GABARIT = "http://essai.invalid:7";
+    try {
+      const rendu = renderTemplate("Appelle ${ADRESSE_ESSAI_GABARIT}/api. Ticket : {{context.texte}}", {
+        context: { texte: "${ADRESSE_ESSAI_GABARIT}" },
+      });
+      expect(rendu).toBe("Appelle http://essai.invalid:7/api. Ticket : ${ADRESSE_ESSAI_GABARIT}");
+    } finally {
+      if (avant === undefined) delete process.env.ADRESSE_ESSAI_GABARIT;
+      else process.env.ADRESSE_ESSAI_GABARIT = avant;
+    }
+  });
+});
